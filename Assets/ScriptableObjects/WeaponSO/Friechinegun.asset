@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7fe2b748217a4835a33baa5ff1f135a5, type: 3}
+  m_Name: Friechinegun
+  m_EditorClassIdentifier: Assembly-CSharp::MinigunSO
+  weaponName: Friechinegun
+  weaponIcon: {fileID: 0}
+  clipSize: 100
+  startingAmmo: 100
+  reloadTime: 0
+  ammoSourceList:
+  - kitchenObjectSO: {fileID: 11400000, guid: 58cdc01a6ba38ad47aa23baf06a13147, type: 2}
+    shells: 25
+  fireRate: 15
+  holdToFire: 1
+  range: 9
+  knockbackForce: 3
+  hungerReduction: 8
+  pelletCount: 1
+  pelletSpreadAngle: 4
+  aimAssistAngle: 5
+  startFireRate: 3
+  spinUpTime: 1

@@ -31,6 +31,35 @@ public static class WeaponSelfCheck
         Debug.Assert(weapon.ShootWeapon(Vector3.zero, Vector3.forward, 0f, 8f, out _) && weapon.IsEmpty, "shoots after the cooldown");
 
         Object.DestroyImmediate(shotgunSO);
+
+        //Minigun: 2 shots/s on the first crank, 10 shots/s after 1s held, back to slow after releasing
+        MinigunSO minigunSO = ScriptableObject.CreateInstance<MinigunSO>();
+        minigunSO.clipSize = 100;
+        minigunSO.startingAmmo = 100;
+        minigunSO.startFireRate = 2f;
+        minigunSO.fireRate = 10f;
+        minigunSO.spinUpTime = 1f;
+        Weapon minigun = minigunSO.CreateWeapon(new FakeTarget());
+
+        Debug.Assert(CountShots(minigun, 0f, 0.45f) == 1, "minigun starts slow");
+        CountShots(minigun, 0.45f, 1f);
+        int fullSpeedShots = CountShots(minigun, 1f, 2f);
+        Debug.Assert(fullSpeedShots >= 9 && fullSpeedShots <= 11, "minigun reaches max fire rate after spinUpTime held: " + fullSpeedShots);
+        Debug.Assert(CountShots(minigun, 3f, 3.45f) == 1, "minigun spins down after the trigger is released");
+
+        Object.DestroyImmediate(minigunSO);
         Debug.Log("Self-check das armas terminou: sem erros de assert acima = OK");
+    }
+
+    //Holds the trigger from 'from' to 'to', pulling every 10ms
+    private static int CountShots(Weapon weapon, float from, float to)
+    {
+        int shots = 0;
+        for (float time = from; time < to; time += 0.01f)
+        {
+            if (weapon.ShootWeapon(Vector3.zero, Vector3.forward, 0f, time, out _))
+                shots++;
+        }
+        return shots;
     }
 }

@@ -16,10 +16,25 @@ public class PlayerGunUI : MonoBehaviour
 
     private PlayerGun playerGun;
     private readonly List<Image> shellImageList = new List<Image>();
+    private HorizontalLayoutGroup shellLayoutGroup;
+    private float originalShellSpacing;
 
     private void Awake()
     {
         shellTemplate.gameObject.SetActive(false);
+        //Shells left in the container for editor preview would duplicate the pooled ones
+        foreach (Transform child in shellContainer)
+        {
+            if (child != shellTemplate.transform)
+            {
+                Destroy(child.gameObject);
+            }
+        }
+        shellLayoutGroup = shellContainer.GetComponent<HorizontalLayoutGroup>();
+        if (shellLayoutGroup != null)
+        {
+            originalShellSpacing = shellLayoutGroup.spacing;
+        }
     }
 
     private void Start()
@@ -76,6 +91,10 @@ public class PlayerGunUI : MonoBehaviour
     private void PlayerGun_OnAmmoChanged(AmmoData ammoData)
     {
         shellsText.text = $"{ammoData.ammoInClip}/{ammoData.clipSize}";
+        if (shellLayoutGroup != null)
+        {
+            shellLayoutGroup.spacing = originalShellSpacing / Mathf.Sqrt(Mathf.Max(1, ammoData.clipSize));
+        }
 
         //Clip sizes differ between weapons: grow the pool as needed and hide what is left over
         while (shellImageList.Count < ammoData.clipSize)

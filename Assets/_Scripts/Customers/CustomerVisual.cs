@@ -47,14 +47,12 @@ public class CustomerVisual : MonoBehaviour
         this.lookTarget = lookTarget;
         targetPosition = data.position;
 
-        //Called every frame by CustomerManager, so the icons are only rebuilt when the order changes
-        if (this.recipeSO != recipeSO && recipeSO != null)
+        this.recipeSO = recipeSO;
+        //shortcut: order icon hidden until the dish-photo system exists, show the dish photo here then
+        if (orderUI != null)
         {
-            this.recipeSO = recipeSO;
-            orderUI.SetRecipeSO(recipeSO);
+            orderUI.gameObject.SetActive(false);
         }
-        //Fed customers no longer need to show what they want
-        orderUI.gameObject.SetActive(data.Phase != CustomerPhase.Leaving);
     }
 
     public void PlayReaction(CustomerManager.Reaction reaction)

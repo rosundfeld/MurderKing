@@ -8,13 +8,6 @@ using UnityEngine;
 //Ammo comes from the same stock used for orders: reloading eats the food the player is holding.
 public class PlayerGun : NetworkBehaviour
 {
-    [Serializable]
-    public struct AmmoSource
-    {
-        public KitchenObjectSO kitchenObjectSO;
-        public int shells;
-    }
-
     //---------------STATIC-----------------
     public static PlayerGun LocalInstance { get; private set; }
     public static event Action<PlayerGun> OnLocalInstanceSpawned;
@@ -36,7 +29,6 @@ public class PlayerGun : NetworkBehaviour
     //---------------FIELDS-----------------
     [SerializeField] private Player player;
     [SerializeField] private List<WeaponSO> weaponSOList;
-    [SerializeField] private List<AmmoSource> ammoSourceList;
 
     //---------------PRIVATE VARIABLES-----------------
     //shortcut: weapon state is replicated by RPC only, a client joining mid-game would see stale ammo/weapon of the
@@ -44,6 +36,7 @@ public class PlayerGun : NetworkBehaviour
     private readonly List<Weapon> weaponList = new List<Weapon>();
     private int activeWeaponIndex;
     private Weapon activeWeapon;
+    private float nextHoldFireTime;
 
     //---------------UNITY METHODS-----------------
     public override void OnNetworkSpawn()
@@ -84,8 +77,25 @@ public class PlayerGun : NetworkBehaviour
         }
     }
 
+    //Hold-to-fire weapons keep asking while the button is down; the server decides the actual cadence
+    private void Update()
+    {
+        if (!IsOwner || activeWeapon == null || !activeWeapon.Data.holdToFire || activeWeapon.IsEmpty
+            || Time.time < nextHoldFireTime || !GameInput.Instance.IsFireHeld())
+            return;
+
+        //Twice the max rate so network jitter never makes the server skip a shot
+        nextHoldFireTime = Time.time + 0.5f / activeWeapon.Data.fireRate;
+        Fire();
+    }
+
     //---------------INPUT (owner)-----------------
     private void GameInput_OnFireAction(object sender, EventArgs e)
+    {
+        Fire();
+    }
+
+    private void Fire()
     {
         if (!GameManager.Instance.IsGamePlaying() || player.IsFireUsedByCounter())
             return;
@@ -186,18 +196,15 @@ public class PlayerGun : NetworkBehaviour
         }
 
         KitchenObject kitchenObject = player.GetKitchenObject();
-        foreach (AmmoSource ammoSource in ammoSourceList)
+        if (!activeWeapon.Data.TryGetShells(kitchenObject.GetKitchenObjectSO(), out int shells))
         {
-            if (ammoSource.kitchenObjectSO == kitchenObject.GetKitchenObjectSO())
-            {
-                activeWeapon.Reload(ammoSource.shells, Time.time);
-                KitchenObject.DestroyKitchenObject(kitchenObject);
-                ReloadClientRpc(activeWeaponIndex, activeWeapon.AmmoInClip);
-                return;
-            }
+            ReloadFailedOwnerRpc(ReloadFailReason.NotAmmo);
+            return;
         }
 
-        ReloadFailedOwnerRpc(ReloadFailReason.NotAmmo);
+        activeWeapon.Reload(shells, Time.time);
+        KitchenObject.DestroyKitchenObject(kitchenObject);
+        ReloadClientRpc(activeWeaponIndex, activeWeapon.AmmoInClip);
     }
 
     [Rpc(SendTo.ClientsAndHost)]

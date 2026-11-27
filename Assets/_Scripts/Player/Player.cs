@@ -69,7 +69,8 @@ public class Player : NetworkBehaviour, IKitchenObjectParent
     private void NetworkManager_OnClientDisconnectCallback(ulong clientId)
     {
 
-        if (clientId == OwnerClientId && HasKitchenObject())
+        //On shutdown the held object is already despawned and can no longer be referenced over the network
+        if (clientId == OwnerClientId && HasKitchenObject() && GetKitchenObject().NetworkObject.IsSpawned)
         {
             KitchenObject.DestroyKitchenObject(GetKitchenObject());
         }

@@ -104,6 +104,11 @@ public class GameInput : MonoBehaviour
         OnReloadAction?.Invoke(this, EventArgs.Empty);
     }
 
+    public bool IsFireHeld()
+    {
+        return playerInputActions.Player.Fire.IsPressed();
+    }
+
     //False when the last shot came from a gamepad, which has no cursor to aim with
     public bool TryGetAimScreenPosition(out Vector2 screenPosition)
     {

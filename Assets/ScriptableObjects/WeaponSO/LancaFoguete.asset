@@ -17,6 +17,11 @@ MonoBehaviour:
   clipSize: 1
   startingAmmo: 1
   reloadTime: 0
+  ammoSourceList:
+  - kitchenObjectSO: {fileID: 11400000, guid: 4b38b79921d3ca04598adf5226cedca2, type: 2}
+    shells: 1
+  - kitchenObjectSO: {fileID: 11400000, guid: 149343dcab798fb4c801dd38ea94bd5f, type: 2}
+    shells: 1
   fireRate: 0.5
   range: 8
   knockbackForce: 24

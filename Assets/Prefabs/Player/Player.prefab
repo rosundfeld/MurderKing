@@ -247,11 +247,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: bece63fd984df87478275d41420b3bd5, type: 2}
   - {fileID: 11400000, guid: 2320f5cff5d83954c9fb780a3364c7ff, type: 2}
   - {fileID: 11400000, guid: ccf38b21dce1890409094430e690e983, type: 2}
-  ammoSourceList:
-  - kitchenObjectSO: {fileID: 11400000, guid: 4b38b79921d3ca04598adf5226cedca2, type: 2}
-    shells: 3
-  - kitchenObjectSO: {fileID: 11400000, guid: 149343dcab798fb4c801dd38ea94bd5f, type: 2}
-    shells: 2
+  - {fileID: 11400000, guid: d1562f519ac7493fb6f6acf8f3dc5548, type: 2}
 --- !u!114 &6984148109626056941
 MonoBehaviour:
   m_ObjectHideFlags: 0

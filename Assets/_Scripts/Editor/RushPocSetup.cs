@@ -15,6 +15,7 @@ public static class RushPocSetup
     private const string RECIPE_LIST_PATH = "Assets/ScriptableObjects/RecipeSO/_RecipeListSO.asset";
     private const string MEAT_COOKED_PATH = "Assets/ScriptableObjects/KitchenObjectsSO/MeatPattyCooked.asset";
     private const string MEAT_BURNED_PATH = "Assets/ScriptableObjects/KitchenObjectsSO/MeatPattyBurned.asset";
+    private const string BREAD_PATH = "Assets/ScriptableObjects/KitchenObjectsSO/Bread.asset";
 
     private const string WEAPON_FOLDER_PARENT = "Assets/ScriptableObjects";
     private const string WEAPON_FOLDER_NAME = "WeaponSO";
@@ -130,9 +131,10 @@ public static class RushPocSetup
             SetObjectList(weaponSOList, new WeaponSO[]
             {
                 //Same numbers the ShotDog had before the weapons became data
-                GetOrCreateWeaponSO<ShotgunSO>("ShotDog", weaponSO => { weaponSO.pelletCount = 7; weaponSO.pelletSpreadAngle = 30f; weaponSO.hungerReduction = 40f; }),
-                GetOrCreateWeaponSO<PistolSO>("Pistola", weaponSO => { weaponSO.clipSize = 8; weaponSO.startingAmmo = 8; weaponSO.fireRate = 3f; weaponSO.range = 10f; weaponSO.knockbackForce = 6f; weaponSO.hungerReduction = 20f; }),
-                GetOrCreateWeaponSO<RocketLauncherSO>("LancaFoguete", weaponSO => { weaponSO.clipSize = 1; weaponSO.startingAmmo = 1; weaponSO.fireRate = 0.5f; weaponSO.range = 8f; weaponSO.knockbackForce = 24f; }),
+                GetOrCreateWeaponSO<ShotgunSO>("ShotDog", weaponSO => { weaponSO.pelletCount = 7; weaponSO.pelletSpreadAngle = 30f; weaponSO.hungerReduction = 40f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 3), (MEAT_BURNED_PATH, 2)); }),
+                GetOrCreateWeaponSO<PistolSO>("Pistola", weaponSO => { weaponSO.clipSize = 8; weaponSO.startingAmmo = 8; weaponSO.fireRate = 3f; weaponSO.range = 10f; weaponSO.knockbackForce = 6f; weaponSO.hungerReduction = 20f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 4), (MEAT_BURNED_PATH, 3)); }),
+                GetOrCreateWeaponSO<RocketLauncherSO>("LancaFoguete", weaponSO => { weaponSO.clipSize = 1; weaponSO.startingAmmo = 1; weaponSO.fireRate = 0.5f; weaponSO.range = 8f; weaponSO.knockbackForce = 24f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 1), (MEAT_BURNED_PATH, 1)); }),
+                GetOrCreateWeaponSO<MinigunSO>("Friechinegun", weaponSO => { weaponSO.clipSize = 100; weaponSO.startingAmmo = 100; weaponSO.fireRate = 15f; weaponSO.holdToFire = true; weaponSO.range = 9f; weaponSO.knockbackForce = 3f; weaponSO.hungerReduction = 8f; weaponSO.pelletSpreadAngle = 4f; weaponSO.ammoSourceList = Ammo((BREAD_PATH, 25)); }),
             });
         }
 
@@ -140,13 +142,6 @@ public static class RushPocSetup
         serializedGunVisuals.FindProperty("playerGun").objectReferenceValue = playerGun;
         serializedGunVisuals.ApplyModifiedPropertiesWithoutUndo();
 
-        SerializedProperty ammoSourceList = serializedShotDog.FindProperty("ammoSourceList");
-        if (ammoSourceList.arraySize == 0)
-        {
-            //Cooked meat = the dilemma (burger or ammo?); burned meat finally has a use
-            AddAmmoSource(ammoSourceList, AssetDatabase.LoadAssetAtPath<KitchenObjectSO>(MEAT_COOKED_PATH), 3);
-            AddAmmoSource(ammoSourceList, AssetDatabase.LoadAssetAtPath<KitchenObjectSO>(MEAT_BURNED_PATH), 2);
-        }
         serializedShotDog.ApplyModifiedPropertiesWithoutUndo();
 
         PrefabUtility.SaveAsPrefabAsset(playerRoot, PLAYER_PREFAB_PATH);
@@ -171,13 +166,13 @@ public static class RushPocSetup
         return weaponSO;
     }
 
-    private static void AddAmmoSource(SerializedProperty ammoSourceList, KitchenObjectSO kitchenObjectSO, int shells)
+    private static List<WeaponSO.AmmoSource> Ammo(params (string path, int shells)[] sources)
     {
-        int index = ammoSourceList.arraySize;
-        ammoSourceList.InsertArrayElementAtIndex(index);
-        SerializedProperty element = ammoSourceList.GetArrayElementAtIndex(index);
-        element.FindPropertyRelative("kitchenObjectSO").objectReferenceValue = kitchenObjectSO;
-        element.FindPropertyRelative("shells").intValue = shells;
+        return sources.Select(source => new WeaponSO.AmmoSource
+        {
+            kitchenObjectSO = AssetDatabase.LoadAssetAtPath<KitchenObjectSO>(source.path),
+            shells = source.shells
+        }).ToList();
     }
 
     //Only orders the players can actually cook with the counters placed in the scene

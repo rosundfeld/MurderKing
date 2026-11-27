@@ -23,15 +23,23 @@ public abstract class Weapon
     public bool ShootWeapon(Vector3 origin, Vector3 direction, float aimDistance, float time, out int hitCount)
     {
         hitCount = 0;
+        //Called on every pull, rejected ones too, so automatic weapons know how long the trigger is held
+        float fireInterval = OnTriggerPulled(time);
         if (IsEmpty || time < nextShootTime)
         {
             return false;
         }
 
         AmmoInClip--;
-        nextShootTime = time + 1f / Data.fireRate;
+        nextShootTime = time + fireInterval;
         hitCount = ResolveHits(origin, direction, aimDistance);
         return true;
+    }
+
+    //Seconds until the next shot may fire
+    protected virtual float OnTriggerPulled(float time)
+    {
+        return 1f / Data.fireRate;
     }
 
     //How far the projectile flies, so visuals match what the shot actually hit
