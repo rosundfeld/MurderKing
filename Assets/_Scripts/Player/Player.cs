@@ -69,7 +69,8 @@ public class Player : NetworkBehaviour, IKitchenObjectParent
     private void NetworkManager_OnClientDisconnectCallback(ulong clientId)
     {
 
-        if (clientId == OwnerClientId && HasKitchenObject())
+        //On shutdown the held object is already despawned and can no longer be referenced over the network
+        if (clientId == OwnerClientId && HasKitchenObject() && GetKitchenObject().NetworkObject.IsSpawned)
         {
             KitchenObject.DestroyKitchenObject(GetKitchenObject());
         }
@@ -89,10 +90,25 @@ public class Player : NetworkBehaviour, IKitchenObjectParent
     {
         if (!GameManager.Instance.IsGamePlaying())
             return;
+        bool isTableService = CustomerManager.Instance != null && CustomerManager.Instance.IsTableServiceMode();
+        if (isTableService && CustomerManager.Instance.IsCarryingDishes(OwnerClientId)
+            && !(selectedCounter is DeliveryCounter) && !(selectedCounter is CustomerTable))
+        {
+            //Hands are full with the dish stack: only the counter (more dishes) and the tables make sense
+            return;
+        }
+
         if (selectedCounter != null)
         {
             Debug.Log("Interacting with counter: " + selectedCounter.name);
             selectedCounter.Interact(this);
+        }
+        else if (IsOwner && !isTableService && CustomerManager.Instance != null && HasKitchenObject()
+            && GetKitchenObject().TryGetPlate(out PlateKitchenObject plateKitchenObject)
+            && CustomerManager.Instance.HasCustomerInReach(transform.position))
+        {
+            //Hand the plate straight to the nearest customer
+            CustomerManager.Instance.DeliverPlate(plateKitchenObject, this, true);
         }
     }
 
@@ -100,10 +116,16 @@ public class Player : NetworkBehaviour, IKitchenObjectParent
     {
         if (!GameManager.Instance.IsGamePlaying())
             return;
-        if (selectedCounter != null)
+        //Fire cuts on a cutting counter; anywhere else PlayerGun shoots (it listens to the same input)
+        if (IsFireUsedByCounter())
         {
             selectedCounter.InteractAlternate(this);
         }
+    }
+
+    public bool IsFireUsedByCounter()
+    {
+        return selectedCounter is CuttingCounter;
     }
 
     private void Update()
