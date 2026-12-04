@@ -2,7 +2,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 
-//GDD section 21: the run is lost when the cart collapses, not when a player "dies"
+//GDD section 21: the run is lost when the rats tear the cart down, not when a player "dies". Repaired at every dawn
 public class CartHealth : NetworkBehaviour
 {
     //---------------SINGLETON NETCODE-----------------
@@ -34,10 +34,35 @@ public class CartHealth : NetworkBehaviour
         }
         lastWarningHealth = maxHealth;
         health.OnValueChanged += Health_OnValueChanged;
+        if (IsServer)
+        {
+            GameManager.Instance.OnDayNightChanged += GameManager_OnDayNightChanged;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (IsServer && GameManager.Instance != null)
+        {
+            GameManager.Instance.OnDayNightChanged -= GameManager_OnDayNightChanged;
+        }
+    }
+
+    private void GameManager_OnDayNightChanged(object sender, EventArgs e)
+    {
+        if (!GameManager.Instance.IsNight() && !IsDestroyed())
+        {
+            health.Value = maxHealth;
+        }
     }
 
     private void Health_OnValueChanged(float previousValue, float newValue)
     {
+        if (newValue > lastWarningHealth)
+        {
+            //Repaired
+            lastWarningHealth = newValue;
+        }
         //Only pulse the warning every 5 HP, damage ticks every frame
         if (newValue <= lastWarningHealth - 5f)
         {

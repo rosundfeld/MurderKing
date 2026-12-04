@@ -12,7 +12,7 @@ public class Pistol : Weapon
 
     protected override int ResolveHits(Vector3 origin, Vector3 direction, float aimDistance)
     {
-        //shortcut: the line pierces every customer in it, a single-target hit needs a new method in IWeaponTarget
+        //shortcut: the line pierces every rat in it, a single-target hit needs a new method in IWeaponTarget
         return Blast(origin, direction, pistolSO.range, pistolSO.aimAssistAngle);
     }
 }

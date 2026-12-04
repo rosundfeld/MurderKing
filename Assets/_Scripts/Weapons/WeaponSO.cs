@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 //Immutable blueprint of a weapon. Runtime state lives in the Weapon it creates, never here.
 public abstract class WeaponSO : ScriptableObject
@@ -31,9 +32,8 @@ public abstract class WeaponSO : ScriptableObject
     public bool holdToFire;
     public float range = 7f;
     public float knockbackForce = 16f;
-    [Tooltip("Hunger removed per hit (the bar goes up to CustomerManager.RAGE_MAX = 120). Anger is not affected; " +
-             "the customer only leaves when hunger reaches 0. Default 120 = one hit always feeds.")]
-    [Min(0f)] public float hungerReduction = 120f;
+    [Tooltip("Damage per hit to a rat (see RatManager.ratHealth)")]
+    [FormerlySerializedAs("hungerReduction"), Min(0f)] public float damage = 120f;
 
     [Header("Visuals")]
     [Min(1)] public int pelletCount = 1;
@@ -52,6 +52,17 @@ public abstract class WeaponSO : ScriptableObject
         }
         shells = 0;
         return false;
+    }
+
+    //Shells one unit of the ammo reserve loads: the same as this weapon's best ammo ingredient (0 = takes no reserve ammo)
+    public int GetShellsPerReserveAmmo()
+    {
+        int best = 0;
+        foreach (AmmoSource ammoSource in ammoSourceList)
+        {
+            best = Mathf.Max(best, ammoSource.shells);
+        }
+        return best;
     }
 
     //Factory method: each concrete SO knows which runtime Weapon it describes

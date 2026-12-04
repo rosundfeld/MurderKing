@@ -92,9 +92,9 @@ public class Player : NetworkBehaviour, IKitchenObjectParent
             return;
         bool isTableService = CustomerManager.Instance != null && CustomerManager.Instance.IsTableServiceMode();
         if (isTableService && CustomerManager.Instance.IsCarryingDishes(OwnerClientId)
-            && !(selectedCounter is DeliveryCounter) && !(selectedCounter is CustomerTable))
+            && !(selectedCounter is DeliveryCounter) && !(selectedCounter is CustomerTable) && !(selectedCounter is TrashCounter))
         {
-            //Hands are full with the dish stack: only the counter (more dishes) and the tables make sense
+            //Hands are full with the dish stack: only the counter (more dishes), the tables and the trash make sense
             return;
         }
 

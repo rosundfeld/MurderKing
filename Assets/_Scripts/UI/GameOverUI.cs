@@ -51,16 +51,17 @@ public class GameOverUI : MonoBehaviour
     }
     private void ShowRushResult()
     {
-        recipesDeliveredText.text = $"{CustomerManager.Instance.GetCustomersServed()} ({CustomerManager.Instance.GetCustomersFedByGun()} na bala)";
+        recipesDeliveredText.text = $"{CustomerManager.Instance.GetCustomersServed()} ({CustomerManager.Instance.GetCustomersLeftAngry()} desistiram)";
 
         if (rushResultText != null)
         {
-            rushResultText.text = CartHealth.Instance.IsDestroyed() ? "CARRINHO DESTRUÍDO" : "VOCÊ SOBREVIVEU AO RUSH!";
+            //The cart falling is the only way a day/night run ends
+            rushResultText.text = $"OS RATOS DESTRUÍRAM O CARRINHO NA NOITE {GameManager.Instance.GetDayNumber()}";
         }
         if (moneyEarnedText != null)
         {
             RushEconomy rushEconomy = RushEconomy.Instance;
-            moneyEarnedText.text = $"${rushEconomy.GetMoney()} (pratos ${rushEconomy.GetEarnedByPlate()} · bala ${rushEconomy.GetEarnedByGun()})";
+            moneyEarnedText.text = $"${rushEconomy.GetMoney()} (ganho total ${rushEconomy.GetEarnedByPlate()})";
         }
     }
 

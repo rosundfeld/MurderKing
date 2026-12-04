@@ -5,7 +5,8 @@ using UnityEngine;
 
 //Orchestrator: owns the weapons, listens to GameInput and delegates to the active Weapon.
 //It never knows which concrete weapon is active. UI and visuals only hear about it through the events.
-//Ammo comes from the same stock used for orders: reloading eats the food the player is holding.
+//Reloading eats the ammo food the player is holding; empty-handed it pulls from the team reserve the day's leftovers became.
+//Guns only fire at night: they're for the rats, never for customers.
 public class PlayerGun : NetworkBehaviour
 {
     //---------------STATIC-----------------
@@ -49,7 +50,7 @@ public class PlayerGun : NetworkBehaviour
 
         foreach (WeaponSO weaponSO in weaponSOList)
         {
-            weaponList.Add(weaponSO.CreateWeapon(CustomerManager.Instance));
+            weaponList.Add(weaponSO.CreateWeapon(RatManager.Instance));
         }
         activeWeapon = weaponList[0];
 
@@ -97,7 +98,7 @@ public class PlayerGun : NetworkBehaviour
 
     private void Fire()
     {
-        if (!GameManager.Instance.IsGamePlaying() || player.IsFireUsedByCounter())
+        if (!GameManager.Instance.IsGamePlaying() || !GameManager.Instance.IsNight() || player.IsFireUsedByCounter())
             return;
 
         if (activeWeapon.IsEmpty)
@@ -184,11 +185,6 @@ public class PlayerGun : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void ReloadServerRpc()
     {
-        if (!player.HasKitchenObject())
-        {
-            ReloadFailedOwnerRpc(ReloadFailReason.HoldingNothing);
-            return;
-        }
         if (activeWeapon.IsClipFull)
         {
             ReloadFailedOwnerRpc(ReloadFailReason.ClipFull);
@@ -196,15 +192,36 @@ public class PlayerGun : NetworkBehaviour
         }
 
         KitchenObject kitchenObject = player.GetKitchenObject();
-        if (!activeWeapon.Data.TryGetShells(kitchenObject.GetKitchenObjectSO(), out int shells))
+        if (kitchenObject != null && activeWeapon.Data.TryGetShells(kitchenObject.GetKitchenObjectSO(), out int shells))
         {
-            ReloadFailedOwnerRpc(ReloadFailReason.NotAmmo);
+            activeWeapon.Reload(shells, Time.time);
+            KitchenObject.DestroyKitchenObject(kitchenObject);
+        }
+        else if (!TryReloadFromReserve())
+        {
+            ReloadFailedOwnerRpc(ReloadFailReason.NoAmmo);
             return;
         }
-
-        activeWeapon.Reload(shells, Time.time);
-        KitchenObject.DestroyKitchenObject(kitchenObject);
         ReloadClientRpc(activeWeaponIndex, activeWeapon.AmmoInClip);
+    }
+
+    //Takes just enough reserve units to fill the clip
+    private bool TryReloadFromReserve()
+    {
+        int shellsPerAmmo = activeWeapon.Data.GetShellsPerReserveAmmo();
+        if (RushEconomy.Instance == null || shellsPerAmmo == 0)
+        {
+            return false;
+        }
+
+        int missingShells = activeWeapon.Data.clipSize - activeWeapon.AmmoInClip;
+        int taken = RushEconomy.Instance.TakeAmmo(Mathf.CeilToInt(missingShells / (float)shellsPerAmmo));
+        if (taken == 0)
+        {
+            return false;
+        }
+        activeWeapon.Reload(taken * shellsPerAmmo, Time.time);
+        return true;
     }
 
     [Rpc(SendTo.ClientsAndHost)]

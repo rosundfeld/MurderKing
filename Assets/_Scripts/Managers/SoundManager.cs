@@ -36,8 +36,11 @@ public class SoundManager : MonoBehaviour
         if (CustomerManager.Instance != null)
         {
             CustomerManager.Instance.OnCustomerReaction += CustomerManager_OnCustomerReaction;
-            CustomerManager.Instance.OnBurst += CustomerManager_OnBurst;
-            CustomerManager.Instance.OnRushHourStarted += CustomerManager_OnBurst;
+            GameManager.Instance.OnDayNightChanged += Warning;
+        }
+        if (RatManager.Instance != null)
+        {
+            RatManager.Instance.OnWaveStarted += Warning;
         }
         if (CartHealth.Instance != null)
         {
@@ -53,17 +56,15 @@ public class SoundManager : MonoBehaviour
             case CustomerManager.Reaction.Fed:
                 PlaySound(audioClipRefsSO.deliverySuccess, e.position);
                 break;
-            case CustomerManager.Reaction.FedByGun:
-                PlaySound(audioClipRefsSO.deliverySuccess, e.position, 0.4f);
-                break;
             case CustomerManager.Reaction.WrongOrder:
             case CustomerManager.Reaction.DeliveryFailed:
+            case CustomerManager.Reaction.LeftAngry:
                 PlaySound(audioClipRefsSO.deliveryFail, e.position);
                 break;
         }
     }
 
-    private void CustomerManager_OnBurst(object sender, System.EventArgs e)
+    private void Warning(object sender, System.EventArgs e)
     {
         PlaySound(audioClipRefsSO.warning, Camera.main.transform.position);
     }

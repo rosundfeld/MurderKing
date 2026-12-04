@@ -18,7 +18,6 @@ public struct AmmoData
 
 public enum ReloadFailReason : byte
 {
-    HoldingNothing,
     ClipFull,
-    NotAmmo
+    NoAmmo
 }

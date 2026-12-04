@@ -72,7 +72,7 @@ public abstract class Weapon
 
     protected int Blast(Vector3 origin, Vector3 direction, float range, float halfAngle)
     {
-        //No target in scenes without the rush (e.g. testing the kitchen alone)
-        return target == null ? 0 : target.ApplyConeBlast(origin, direction, range, halfAngle, Data.knockbackForce, Data.hungerReduction);
+        //No target in scenes without rats (e.g. testing the kitchen alone)
+        return target == null ? 0 : target.ApplyConeBlast(origin, direction, range, halfAngle, Data.knockbackForce, Data.damage);
     }
 }

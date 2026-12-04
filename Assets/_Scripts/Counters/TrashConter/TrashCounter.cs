@@ -16,15 +16,28 @@ public class TrashCounter : BaseCounter
     {
         if (player.HasKitchenObject())
         {
-            KitchenObject.DestroyKitchenObject(player.GetKitchenObject());
+            KitchenObject kitchenObject = player.GetKitchenObject();
+            //An empty plate is not food, so it doesn't attract rats
+            bool isFood = !kitchenObject.TryGetPlate(out PlateKitchenObject plate) || plate.GetKitchenObjectSOList().Count > 0;
+            KitchenObject.DestroyKitchenObject(kitchenObject);
 
-            InteractLogicServerRpc();
+            InteractLogicServerRpc(isFood ? 1 : 0);
+        }
+        else if (CustomerManager.Instance != null && CustomerManager.Instance.IsCarryingDishes(player.OwnerClientId))
+        {
+            //Served dishes on the tray are counted by CustomerManager
+            CustomerManager.Instance.TrashTrayDishes();
+            InteractLogicServerRpc(0);
         }
     }
 
     [Rpc(SendTo.Server)]
-    private void InteractLogicServerRpc()
+    private void InteractLogicServerRpc(int foodTrashed)
     {
+        if (RushEconomy.Instance != null)
+        {
+            RushEconomy.Instance.RegisterTrashedFood(Mathf.Clamp(foodTrashed, 0, 1));
+        }
         InteractLogicClientRpc();
     }
 

@@ -66696,7 +66696,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  gamePlayingTimerMax: 240
+  gamePlayingTimerMax: 10
+  nightDuration: 90
   playerPrefab: {fileID: 8604711073309097301, guid: 503ee9a0342f01448ad2924f42fc9aac, type: 3}
   spawnPoints:
   - {fileID: 1721022289}
@@ -91499,6 +91500,8 @@ Transform:
   - {fileID: 1837101790}
   - {fileID: 1103741489}
   - {fileID: 1904624144}
+  - {fileID: 1815558334}
+  - {fileID: 1877975215}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1220815879
@@ -129952,6 +129955,103 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1815151967}
   m_Mesh: {fileID: 2977369092760080084, guid: b48a5c91e8dfdb24ba4af9c8e9f7ab6f, type: 3}
+--- !u!1 &1815558333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1815558334}
+  - component: {fileID: 1815558335}
+  - component: {fileID: 1815558336}
+  m_Layer: 0
+  m_Name: RatManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1815558334
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1815558333}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1220407287}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1815558335
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1815558333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 93d2d87438747174289247c4d9d6d7b1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RatManager
+  ShowTopMostFoldoutHeaderGroup: 1
+  spawnPoints:
+  - {fileID: 1403394057}
+  - {fileID: 2106905369}
+  - {fileID: 1044472045}
+  - {fileID: 314740954}
+  ratHealth: 60
+  ratSpeed: 8
+  ratCartDps: 1.5
+  attackStandOff: 0.5
+  maxRats: 100
+  wavesPerNight: 2
+  firstWaveDelay: 8
+  waveInterval: 20
+  ratsPerWaveFirstNight: 20
+  extraRatsPerWavePerNight: 10
+  ratsPerTrashedFood: 5
+  mousetrapCost: 5
+  glueCost: 5
+  mousetrapRadius: 0.7
+  glueRadius: 1.1
+  glueSpeedMultiplier: 0.3
+  glueSlowDuration: 3
+  trapPlaceDistance: 1.2
+  maxTraps: 30
+--- !u!114 &1815558336
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1815558333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2823859775
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
 --- !u!1 &1815678070
 GameObject:
   m_ObjectHideFlags: 0
@@ -135134,6 +135234,54 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1876591745}
   m_Mesh: {fileID: -90321279085535317, guid: 64eaef5b6d4070b4291b321700ec2641, type: 3}
+--- !u!1 &1877975214
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1877975215}
+  - component: {fileID: 1877975216}
+  m_Layer: 0
+  m_Name: DayAndNightManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1877975215
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877975214}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1220407287}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1877975216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877975214}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f79dec471bf6e5449a868acaac5797f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DayNightLighting
+  nightSunColor: {r: 0.45, g: 0.55, b: 1, a: 1}
+  nightSunIntensity: 0.25
+  nightAmbient: 0.3
+  transitionSeconds: 3
 --- !u!1 &1878038451
 GameObject:
   m_ObjectHideFlags: 0
@@ -137310,6 +137458,7 @@ GameObject:
   - component: {fileID: 1904624147}
   - component: {fileID: 1904624146}
   - component: {fileID: 1904624148}
+  - component: {fileID: 1904624149}
   m_Layer: 0
   m_Name: RushManager
   m_TagString: Untagged
@@ -137383,8 +137532,6 @@ MonoBehaviour:
   - {fileID: 2106905369}
   - {fileID: 1044472045}
   - {fileID: 314740954}
-  cartHealth: {fileID: 1904624147}
-  attackStandOff: 0.6
   customerVisualPrefab: {fileID: 1350428155359561909, guid: 1261f4805747a2e4da2be8925e27740f, type: 3}
   tables:
   - {fileID: 9075581272195607380}
@@ -137395,25 +137542,15 @@ MonoBehaviour:
   trayCapacity: 3
   overflowDistance: 2.5
   devForceTableService: 1
-  rushStartNormalized: 0.5
   maxCustomers: 24
   calmSpawnInterval: 8
   calmStartHungerMax: 15
-  rushSpawnIntervalStart: 2.5
-  rushSpawnIntervalEnd: 1
-  rushStartHungerMin: 60
-  rushStartHungerMax: 75
-  burstInterval: 35
-  burstSizeStart: 3
-  burstSizeEnd: 8
   hungerPerSecond: 2
   wrongOrderAnger: 25
   walkSpeed: 2.2
   desperateSpeedMultiplier: 1.7
   slotSpacing: 1.4
   handOffReach: 3
-  furiousCartDps: 1.5
-  collapseCartDps: 3
 --- !u!114 &1904624147
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -137444,8 +137581,23 @@ MonoBehaviour:
   moneyPerIngredient: 5
   normalTip: 0.5
   famintoTip: 0.25
-  gunCalmMultiplier: 0.2
-  gunRushMultiplier: 0.2
+  ammoPerSurplusFood: 2
+--- !u!114 &1904624149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1904624142}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f79dec471bf6e5449a868acaac5797f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DayNightLighting
+  nightSunColor: {r: 0.45, g: 0.55, b: 1, a: 1}
+  nightSunIntensity: 0.25
+  nightAmbient: 0.3
+  transitionSeconds: 3
 --- !u!1 &1904892966
 GameObject:
   m_ObjectHideFlags: 0

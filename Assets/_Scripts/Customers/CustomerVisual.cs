@@ -62,15 +62,11 @@ public class CustomerVisual : MonoBehaviour
             case CustomerManager.Reaction.Fed:
                 ShowPopup("<color=#7CFC00>Obrigado! :)</color>", 2.5f);
                 break;
-            case CustomerManager.Reaction.FedByGun:
-                ShowPopup("<color=#FFD700>nham... obrigado?</color>", 2f);
-                punchTimer = 0.25f;
-                break;
             case CustomerManager.Reaction.WrongOrder:
                 ShowPopup("<color=#FF5050>NÃO FOI ISSO QUE EU PEDI!</color>", 1.5f);
                 break;
-            case CustomerManager.Reaction.Hit:
-                ShowPopup(data.Phase == CustomerPhase.Leaving ? "Ei! Eu já comi!" : "AI! (nham)", 0.8f);
+            case CustomerManager.Reaction.LeftAngry:
+                ShowPopup("<color=#FF5050>CANSEI! VOU EMBORA!</color>", 2f);
                 punchTimer = 0.25f;
                 break;
         }
@@ -91,19 +87,19 @@ public class CustomerVisual : MonoBehaviour
         moveDirection.y = 0f;
         Vector3 faceDirection = lookTarget.HasValue ? lookTarget.Value - transform.position : moveDirection;
         faceDirection.y = 0f;
-        if (faceDirection.sqrMagnitude > 0.00001f && !data.stunned)
+        if (faceDirection.sqrMagnitude > 0.00001f)
         {
             transform.forward = Vector3.Slerp(transform.forward, faceDirection.normalized, Time.deltaTime * 10f);
         }
 
-        //Fed customers instantly regain their composure
-        int moodIndex = data.Phase == CustomerPhase.Leaving ? 0 : data.mood;
+        //Fed customers leave with rage 0 (calm); the ones who gave up keep their angry look on the way out
+        int moodIndex = data.mood;
 
         float shake = MoodShake[moodIndex];
         float punch = punchTimer > 0f ? 1f + punchTimer : 1f;
         punchTimer -= Time.deltaTime;
         body.localPosition = new Vector3(Random.Range(-shake, shake), 1f, Random.Range(-shake, shake));
-        body.localRotation = Quaternion.Euler(data.stunned ? -25f : MoodLean[moodIndex], 0f, 0f);
+        body.localRotation = Quaternion.Euler(MoodLean[moodIndex], 0f, 0f);
         body.localScale = new Vector3(0.8f * punch, 1f, 0.8f * punch);
 
         propertyBlock.SetColor(BaseColorId, MoodColors[moodIndex]);

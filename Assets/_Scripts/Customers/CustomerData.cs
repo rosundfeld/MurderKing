@@ -12,7 +12,6 @@ public struct CustomerData : INetworkSerializable, IEquatable<CustomerData>
     public byte phase;         //CustomerPhase
     public byte recipeIndex;
     public byte rage;          //hunger + anger, 0..CustomerManager.RAGE_MAX
-    public bool stunned;
     public ushort orderTicket; //0 = hasn't reached the counter yet; otherwise arrival order
     public byte slot;          //seat index, NO_SLOT when standing (overflow) or leaving
 
@@ -29,7 +28,6 @@ public struct CustomerData : INetworkSerializable, IEquatable<CustomerData>
         serializer.SerializeValue(ref phase);
         serializer.SerializeValue(ref recipeIndex);
         serializer.SerializeValue(ref rage);
-        serializer.SerializeValue(ref stunned);
         serializer.SerializeValue(ref orderTicket);
         serializer.SerializeValue(ref slot);
     }
@@ -37,7 +35,7 @@ public struct CustomerData : INetworkSerializable, IEquatable<CustomerData>
     public bool Equals(CustomerData other)
     {
         return id == other.id && position == other.position && mood == other.mood && phase == other.phase
-            && recipeIndex == other.recipeIndex && rage == other.rage && stunned == other.stunned && orderTicket == other.orderTicket
+            && recipeIndex == other.recipeIndex && rage == other.rage && orderTicket == other.orderTicket
             && slot == other.slot;
     }
 }
@@ -87,6 +85,5 @@ public enum CustomerPhase : byte
 {
     WalkingIn,
     Waiting,
-    Attacking,
     Leaving
 }

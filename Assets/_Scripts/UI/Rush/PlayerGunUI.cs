@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-//Local player's gun: weapon name and icon, ammo counter and one icon per shell. Driven only by PlayerGun events.
+//Local player's gun: weapon name and icon, ammo counter (+ team reserve) and one icon per shell. Event driven.
 public class PlayerGunUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI shellsText;
@@ -18,6 +18,7 @@ public class PlayerGunUI : MonoBehaviour
     private readonly List<Image> shellImageList = new List<Image>();
     private HorizontalLayoutGroup shellLayoutGroup;
     private float originalShellSpacing;
+    private AmmoData lastAmmoData;
 
     private void Awake()
     {
@@ -54,6 +55,10 @@ public class PlayerGunUI : MonoBehaviour
     private void OnDestroy()
     {
         PlayerGun.OnLocalInstanceSpawned -= Bind;
+        if (RushEconomy.Instance != null)
+        {
+            RushEconomy.Instance.OnAmmoReserveChanged -= RushEconomy_OnAmmoReserveChanged;
+        }
         if (playerGun != null)
         {
             playerGun.OnActiveWeaponChanged -= PlayerGun_OnActiveWeaponChanged;
@@ -66,6 +71,10 @@ public class PlayerGunUI : MonoBehaviour
         this.playerGun = playerGun;
         playerGun.OnActiveWeaponChanged += PlayerGun_OnActiveWeaponChanged;
         playerGun.OnAmmoChanged += PlayerGun_OnAmmoChanged;
+        if (RushEconomy.Instance != null)
+        {
+            RushEconomy.Instance.OnAmmoReserveChanged += RushEconomy_OnAmmoReserveChanged;
+        }
 
         //Initial state, read once
         Weapon activeWeapon = playerGun.GetActiveWeapon();
@@ -88,9 +97,19 @@ public class PlayerGunUI : MonoBehaviour
         }
     }
 
+    private void RushEconomy_OnAmmoReserveChanged(object sender, System.EventArgs e)
+    {
+        PlayerGun_OnAmmoChanged(lastAmmoData);
+    }
+
     private void PlayerGun_OnAmmoChanged(AmmoData ammoData)
     {
+        lastAmmoData = ammoData;
         shellsText.text = $"{ammoData.ammoInClip}/{ammoData.clipSize}";
+        if (RushEconomy.Instance != null)
+        {
+            shellsText.text += $"  +{RushEconomy.Instance.GetAmmoReserve()}";
+        }
         if (shellLayoutGroup != null)
         {
             shellLayoutGroup.spacing = originalShellSpacing / Mathf.Sqrt(Mathf.Max(1, ammoData.clipSize));

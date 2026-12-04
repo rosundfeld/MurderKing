@@ -1,7 +1,7 @@
 using TMPro;
 using UnityEngine;
 
-//Team cash register and the feed of what each customer paid (plate vs gun)
+//Team cash register and the feed of what each customer paid
 public class MoneyUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI moneyText;
@@ -21,9 +21,7 @@ public class MoneyUI : MonoBehaviour
 
     private void RushEconomy_OnMoneyEarned(object sender, RushEconomy.OnMoneyEarnedEventArgs e)
     {
-        string line = e.byGun
-            ? $"<color=#FFD700>+${e.amount}</color> na bala"
-            : $"<color=#7CFC00>+${e.amount}</color> prato" + (e.hadTip ? " (com gorjeta)" : "");
+        string line = $"<color=#7CFC00>+${e.amount}</color> prato" + (e.hadTip ? " (com gorjeta)" : "");
         moneyFeedLinesUI.AddLine(line);
     }
 

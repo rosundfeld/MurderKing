@@ -36,12 +36,15 @@ public class GameInput : MonoBehaviour
     public event EventHandler OnWeaponSwapAction;
     public event EventHandler OnPauseAction;
     public event EventHandler OnBindingRebind;
+    public event Action<TrapType> OnPlaceTrapAction;
 
     //---------------PRIVATE VARIABLES-----------------
     private PlayerInputActions playerInputActions;
     private bool lastFireFromGamepad;
     //shortcut: bound in code, so it can't be rebound in the options menu; move it into the PlayerInputActions asset when that matters
     private readonly InputAction weaponSwapAction = new InputAction("WeaponSwap", InputActionType.Button, "<Keyboard>/q");
+    private readonly InputAction placeMousetrapAction = new InputAction("PlaceMousetrap", InputActionType.Button, "<Keyboard>/1");
+    private readonly InputAction placeGlueAction = new InputAction("PlaceGlue", InputActionType.Button, "<Keyboard>/2");
 
     //---------------UNITY METHODS-----------------
 
@@ -64,6 +67,13 @@ public class GameInput : MonoBehaviour
         weaponSwapAction.AddBinding("<Gamepad>/rightShoulder");
         weaponSwapAction.performed += WeaponSwap_performed;
         weaponSwapAction.Enable();
+
+        placeMousetrapAction.AddBinding("<Gamepad>/dpad/left");
+        placeMousetrapAction.performed += context => OnPlaceTrapAction?.Invoke(TrapType.Mousetrap);
+        placeMousetrapAction.Enable();
+        placeGlueAction.AddBinding("<Gamepad>/dpad/right");
+        placeGlueAction.performed += context => OnPlaceTrapAction?.Invoke(TrapType.Glue);
+        placeGlueAction.Enable();
     }
 
     private void OnDestroy()
@@ -76,6 +86,8 @@ public class GameInput : MonoBehaviour
         playerInputActions.Player.Disable();
         playerInputActions.Dispose();
         weaponSwapAction.Dispose();
+        placeMousetrapAction.Dispose();
+        placeGlueAction.Dispose();
     }
 
     private void WeaponSwap_performed(UnityEngine.InputSystem.InputAction.CallbackContext obj)

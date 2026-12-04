@@ -1,13 +1,13 @@
 using TMPro;
 using UnityEngine;
 
-//Current day phase (Calmaria / Hora do Rush) and how long until it changes
+//Current period (Dia / Noite), how long until it changes, the night's waves and the trap keys
 public class RushUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI phaseText;
     [SerializeField] private TextMeshProUGUI phaseTimerText;
-    [SerializeField] private GameObject calmGameObject;
-    [SerializeField] private GameObject rushGameObject;
+    [SerializeField] private GameObject calmGameObject; //shown by day
+    [SerializeField] private GameObject rushGameObject; //shown at night
 
     private void Start()
     {
@@ -29,20 +29,33 @@ public class RushUI : MonoBehaviour
 
     private void Update()
     {
-        bool isRushHour = CustomerManager.Instance.IsRushHour();
+        GameManager gameManager = GameManager.Instance;
+        RatManager ratManager = RatManager.Instance;
+        bool isNight = gameManager.IsNight();
+        string timeLeft = FormatTime(gameManager.GetGamePlayingTimeRemaining());
 
-        calmGameObject.SetActive(!isRushHour);
-        rushGameObject.SetActive(isRushHour);
+        calmGameObject.SetActive(!isNight);
+        rushGameObject.SetActive(isNight);
 
-        if (isRushHour)
+        if (isNight)
         {
-            phaseText.text = "HORA DO RUSH";
-            phaseTimerText.text = "termina em " + FormatTime(GameManager.Instance.GetGamePlayingTimeRemaining());
+            phaseText.text = $"NOITE {gameManager.GetDayNumber()}";
+            phaseTimerText.text = $"amanhece em {timeLeft}";
+            if (ratManager != null)
+            {
+                phaseTimerText.text += $"\nonda {ratManager.GetWave()}/{ratManager.GetWavesPerNight()} · {ratManager.GetRatCount()} ratos"
+                    + $"\nmunição reserva: {RushEconomy.Instance.GetAmmoReserve()}";
+            }
         }
         else
         {
-            phaseText.text = "CALMARIA";
-            phaseTimerText.text = "rush em " + FormatTime(CustomerManager.Instance.GetSecondsUntilRush());
+            phaseText.text = $"DIA {gameManager.GetDayNumber()}";
+            phaseTimerText.text = $"anoitece em {timeLeft}";
+        }
+
+        if (ratManager != null)
+        {
+            phaseTimerText.text += $"\n[1] Ratoeira ${ratManager.GetTrapCost(TrapType.Mousetrap)}  [2] Cola ${ratManager.GetTrapCost(TrapType.Glue)}";
         }
     }
 

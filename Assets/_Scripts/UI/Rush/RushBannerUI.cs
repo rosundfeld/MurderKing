@@ -2,33 +2,66 @@ using System;
 using TMPro;
 using UnityEngine;
 
-//Big temporary announcements: Rush Hour started, a new wave of customers arrived
+//Big temporary announcements: dawn, dusk with the leftovers -> ammo summary, rat waves, trap placement errors
 public class RushBannerUI : MonoBehaviour
 {
     [SerializeField] private GameObject bannerGameObject;
     [SerializeField] private TextMeshProUGUI bannerText;
-    [SerializeField] private float rushStartedDuration = 4f;
-    [SerializeField] private float burstDuration = 2f;
-    [SerializeField, TextArea] private string rushStartedMessage = "HORA DO RUSH!\nlarguem a cozinha e peguem a ShotDog";
-    [SerializeField, TextArea] private string burstMessage = "MAIS UMA LEVA!\num escritório inteiro acabou de sair...";
+    [SerializeField] private float duskDuration = 7f;
+    [SerializeField] private float shortDuration = 2.5f;
 
     private float bannerTimer;
 
     private void Start()
     {
-        CustomerManager.Instance.OnRushHourStarted += CustomerManager_OnRushHourStarted;
-        CustomerManager.Instance.OnBurst += CustomerManager_OnBurst;
+        GameManager.Instance.OnDayNightChanged += GameManager_OnDayNightChanged;
+        RushEconomy.Instance.OnSurplusConverted += RushEconomy_OnSurplusConverted;
+        if (RatManager.Instance != null)
+        {
+            RatManager.Instance.OnWaveStarted += RatManager_OnWaveStarted;
+            RatManager.Instance.OnTrapPlaceFailed += RatManager_OnTrapPlaceFailed;
+        }
         Hide();
     }
 
-    private void CustomerManager_OnRushHourStarted(object sender, EventArgs e)
+    private void OnDestroy()
     {
-        Show(rushStartedMessage, rushStartedDuration);
+        if (RatManager.Instance != null)
+        {
+            RatManager.Instance.OnWaveStarted -= RatManager_OnWaveStarted;
+            RatManager.Instance.OnTrapPlaceFailed -= RatManager_OnTrapPlaceFailed;
+        }
     }
 
-    private void CustomerManager_OnBurst(object sender, EventArgs e)
+    //Dusk is announced by the leftovers summary, which arrives right after
+    private void GameManager_OnDayNightChanged(object sender, EventArgs e)
     {
-        Show(burstMessage, burstDuration);
+        if (!GameManager.Instance.IsNight())
+        {
+            Show($"AMANHECEU! DIA {GameManager.Instance.GetDayNumber()}\no carrinho foi consertado, bora cozinhar", shortDuration);
+        }
+    }
+
+    private void RushEconomy_OnSurplusConverted(object sender, RushEconomy.OnSurplusConvertedEventArgs e)
+    {
+        string message = $"ANOITECEU! os ratos gigantes estão vindo\n" +
+                         $"produzida: {e.foodProduced} · vendida: {e.foodSold} · excedente: {e.foodSurplus} · lixo: {e.foodTrashed}\n" +
+                         $"{e.foodSurplus} comidas excedentes convertidas em {e.ammoReceived} munições";
+        if (e.foodTrashed > 0 && RatManager.Instance != null)
+        {
+            message += $"\n<color=#FF5050>o lixo atraiu +{RatManager.Instance.GetExtraRatsForTrash(e.foodTrashed)} ratos</color>";
+        }
+        Show(message, duskDuration);
+    }
+
+    private void RatManager_OnWaveStarted(object sender, EventArgs e)
+    {
+        Show($"ONDA {RatManager.Instance.GetWave()}/{RatManager.Instance.GetWavesPerNight()}\nRATOS!", shortDuration);
+    }
+
+    private void RatManager_OnTrapPlaceFailed(string reason)
+    {
+        Show(reason, shortDuration);
     }
 
     private void Update()

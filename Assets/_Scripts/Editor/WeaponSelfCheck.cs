@@ -6,7 +6,7 @@ public static class WeaponSelfCheck
 {
     private class FakeTarget : IWeaponTarget
     {
-        public int ApplyConeBlast(Vector3 origin, Vector3 direction, float range, float halfAngle, float knockbackForce, float hungerReduction)
+        public int ApplyConeBlast(Vector3 origin, Vector3 direction, float range, float halfAngle, float knockbackForce, float damage)
         {
             return 3;
         }
@@ -29,6 +29,11 @@ public static class WeaponSelfCheck
         Debug.Assert(weapon.ShootWeapon(Vector3.zero, Vector3.forward, 0f, 7f, out _), "shoots after the reload time");
         Debug.Assert(!weapon.ShootWeapon(Vector3.zero, Vector3.forward, 0f, 7.5f, out _), "fire rate cooldown");
         Debug.Assert(weapon.ShootWeapon(Vector3.zero, Vector3.forward, 0f, 8f, out _) && weapon.IsEmpty, "shoots after the cooldown");
+
+        Debug.Assert(shotgunSO.GetShellsPerReserveAmmo() == 0, "weapon without ammo sources takes no reserve ammo");
+        shotgunSO.ammoSourceList.Add(new WeaponSO.AmmoSource { shells = 2 });
+        shotgunSO.ammoSourceList.Add(new WeaponSO.AmmoSource { shells = 3 });
+        Debug.Assert(shotgunSO.GetShellsPerReserveAmmo() == 3, "one reserve ammo loads like the best ammo ingredient");
 
         Object.DestroyImmediate(shotgunSO);
 

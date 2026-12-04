@@ -6,7 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-//One-click setup for the rush POC: wires CustomerManager/CartHealth/RushEconomy into the Game scene
+//One-click setup for the rush POC: wires CustomerManager/CartHealth/RushEconomy/RatManager/DayNightLighting into the Game scene
 //and adds the PlayerGun (with its default weapons) to the Player prefab. Safe to run again: it reuses what already exists.
 public static class RushPocSetup
 {
@@ -86,9 +86,20 @@ public static class RushPocSetup
         CustomerManager customerManager = Object.FindFirstObjectByType<CustomerManager>();
         GameObject rushManager = customerManager != null ? customerManager.gameObject : new GameObject("RushManager");
         GetOrAdd<NetworkObject>(rushManager);
-        CartHealth cartHealth = GetOrAdd<CartHealth>(rushManager);
+        GetOrAdd<CartHealth>(rushManager);
         GetOrAdd<RushEconomy>(rushManager);
         customerManager = GetOrAdd<CustomerManager>(rushManager);
+        //Reuse a RatManager moved elsewhere, but it only runs on a spawned NetworkObject
+        RatManager ratManager = Object.FindFirstObjectByType<RatManager>();
+        if (ratManager == null)
+        {
+            ratManager = rushManager.AddComponent<RatManager>();
+        }
+        if (ratManager.GetComponentInParent<NetworkObject>() == null)
+        {
+            ratManager.gameObject.AddComponent<NetworkObject>();
+        }
+        GetOrAdd<DayNightLighting>(rushManager);
         //The old runtime-built RushHUD was replaced by the UI scripts in _Scripts/UI/Rush
         GameObjectUtility.RemoveMonoBehavioursWithMissingScript(rushManager);
         rushManager.transform.position = servicePoint.position;
@@ -99,8 +110,12 @@ public static class RushPocSetup
         SetObjectList(serializedCustomerManager.FindProperty("recipeSOList"), recipes);
         SetObjectList(serializedCustomerManager.FindProperty("spawnPoints"), spawnPoints);
         serializedCustomerManager.FindProperty("servicePoint").objectReferenceValue = servicePoint;
-        serializedCustomerManager.FindProperty("cartHealth").objectReferenceValue = cartHealth;
         serializedCustomerManager.ApplyModifiedPropertiesWithoutUndo();
+
+        //Rats come from the same streets as the customers
+        SerializedObject serializedRatManager = new SerializedObject(ratManager);
+        SetObjectList(serializedRatManager.FindProperty("spawnPoints"), spawnPoints);
+        serializedRatManager.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -131,10 +146,10 @@ public static class RushPocSetup
             SetObjectList(weaponSOList, new WeaponSO[]
             {
                 //Same numbers the ShotDog had before the weapons became data
-                GetOrCreateWeaponSO<ShotgunSO>("ShotDog", weaponSO => { weaponSO.pelletCount = 7; weaponSO.pelletSpreadAngle = 30f; weaponSO.hungerReduction = 40f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 3), (MEAT_BURNED_PATH, 2)); }),
-                GetOrCreateWeaponSO<PistolSO>("Pistola", weaponSO => { weaponSO.clipSize = 8; weaponSO.startingAmmo = 8; weaponSO.fireRate = 3f; weaponSO.range = 10f; weaponSO.knockbackForce = 6f; weaponSO.hungerReduction = 20f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 4), (MEAT_BURNED_PATH, 3)); }),
+                GetOrCreateWeaponSO<ShotgunSO>("ShotDog", weaponSO => { weaponSO.pelletCount = 7; weaponSO.pelletSpreadAngle = 30f; weaponSO.damage = 40f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 3), (MEAT_BURNED_PATH, 2)); }),
+                GetOrCreateWeaponSO<PistolSO>("Pistola", weaponSO => { weaponSO.clipSize = 8; weaponSO.startingAmmo = 8; weaponSO.fireRate = 3f; weaponSO.range = 10f; weaponSO.knockbackForce = 6f; weaponSO.damage = 20f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 4), (MEAT_BURNED_PATH, 3)); }),
                 GetOrCreateWeaponSO<RocketLauncherSO>("LancaFoguete", weaponSO => { weaponSO.clipSize = 1; weaponSO.startingAmmo = 1; weaponSO.fireRate = 0.5f; weaponSO.range = 8f; weaponSO.knockbackForce = 24f; weaponSO.ammoSourceList = Ammo((MEAT_COOKED_PATH, 1), (MEAT_BURNED_PATH, 1)); }),
-                GetOrCreateWeaponSO<MinigunSO>("Friechinegun", weaponSO => { weaponSO.clipSize = 100; weaponSO.startingAmmo = 100; weaponSO.fireRate = 15f; weaponSO.holdToFire = true; weaponSO.range = 9f; weaponSO.knockbackForce = 3f; weaponSO.hungerReduction = 8f; weaponSO.pelletSpreadAngle = 4f; weaponSO.ammoSourceList = Ammo((BREAD_PATH, 25)); }),
+                GetOrCreateWeaponSO<MinigunSO>("Friechinegun", weaponSO => { weaponSO.clipSize = 100; weaponSO.startingAmmo = 100; weaponSO.fireRate = 15f; weaponSO.holdToFire = true; weaponSO.range = 9f; weaponSO.knockbackForce = 3f; weaponSO.damage = 8f; weaponSO.pelletSpreadAngle = 4f; weaponSO.ammoSourceList = Ammo((BREAD_PATH, 25)); }),
             });
         }
 

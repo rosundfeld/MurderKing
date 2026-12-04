@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
-//Server-authoritative rush simulation (GDD sections 4-7).
+//Server-authoritative customer simulation (GDD sections 4-7). Customers only exist during the day and never attack:
+//at the max stress level (Colapso) they give up and leave. The night belongs to the rats (RatManager).
 //The server owns every customer and mirrors a compact snapshot into a NetworkList at a fixed rate;
 //clients render those snapshots with CustomerVisual, so no customer prefab needs to be network-registered.
-public class CustomerManager : NetworkBehaviour, IWeaponTarget
+public class CustomerManager : NetworkBehaviour
 {
     public const int RAGE_MAX = 120;
     private const int RAGE_FAMINTO = 30;
@@ -32,16 +33,12 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     //Table service: fired on every client when a dish appears at the counter, moves to a tray or is served
     public event EventHandler OnDishesChanged;
 
-    public event EventHandler OnBurst;
-    public event EventHandler OnRushHourStarted;
-
     public enum Reaction : byte
     {
         Fed,
-        FedByGun,
         WrongOrder,
-        Hit,
-        DeliveryFailed
+        DeliveryFailed,
+        LeftAngry
     }
 
     //---------------FIELDS-----------------
@@ -49,9 +46,6 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     [SerializeField] private List<RecipeSO> recipeSOList;
     [SerializeField] private Transform servicePoint;
     [SerializeField] private Transform[] spawnPoints;
-    [SerializeField] private CartHealth cartHealth;
-    [Tooltip("How far from the cart surface attackers stop, so they don't clip into the truck")]
-    [SerializeField] private float attackStandOff = 0.6f;
     [Tooltip("Local-only visual, must NOT have a NetworkObject")]
     [SerializeField] private CustomerVisual customerVisualPrefab;
 
@@ -67,24 +61,10 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     [Tooltip("Editor only: use the multiplayer table service (counter -> tray -> table) even in singleplayer")]
     [SerializeField] private bool devForceTableService;
 
-    [Header("Day phases")]
-    [Tooltip("Fraction of the match after which the calm period ends and the Rush Hour begins")]
-    [SerializeField, Range(0f, 1f)] private float rushStartNormalized = 0.5f;
+    [Header("Day")]
     [SerializeField] private int maxCustomers = 24;
-
-    [Header("Calm (kitchen + economy)")]
     [SerializeField] private float calmSpawnInterval = 8f;
     [SerializeField] private float calmStartHungerMax = 15f;
-
-    [Header("Rush Hour (combat)")]
-    [SerializeField] private float rushSpawnIntervalStart = 2.5f;
-    [SerializeField] private float rushSpawnIntervalEnd = 1f;
-    [Tooltip("Rush customers arrive with at least half of the hunger bar filled (RAGE_MAX = 120)")]
-    [SerializeField] private float rushStartHungerMin = 60f;
-    [SerializeField] private float rushStartHungerMax = 75f;
-    [SerializeField] private float burstInterval = 20f;
-    [SerializeField] private int burstSizeStart = 4;
-    [SerializeField] private int burstSizeEnd = 8;
 
     [Header("Hunger / Anger")]
     [SerializeField] private float hungerPerSecond = 2f;
@@ -96,17 +76,12 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     [SerializeField] private float slotSpacing = 1.4f;
     [SerializeField] private float handOffReach = 3f;
 
-    [Header("Cart damage per second")]
-    [SerializeField] private float furiousCartDps = 1.5f;
-    [SerializeField] private float collapseCartDps = 3f;
-
     //---------------NETWORK VARIABLES-----------------
     private NetworkList<CustomerData> customerNetworkList;
     //Table service dishes, in the order they were cooked (index 0 = oldest). Changes rarely, so the server edits it directly
     private NetworkList<DishData> dishNetworkList;
     private NetworkVariable<int> customersServed = new NetworkVariable<int>(0);
-    private NetworkVariable<int> customersFedByGun = new NetworkVariable<int>(0);
-    private NetworkVariable<bool> isRushHour = new NetworkVariable<bool>(false);
+    private NetworkVariable<int> customersLeftAngry = new NetworkVariable<int>(0);
 
     //---------------PRIVATE VARIABLES-----------------
     private class ServerCustomer
@@ -117,8 +92,6 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         public float hunger;
         public float anger;
         public int recipeIndex;
-        public float stunTimer;
-        public Vector3 knockback;
         public int slot = -1;
         public Vector3 exitPosition;
         public ushort orderTicket;
@@ -150,13 +123,8 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     private readonly List<ushort> previousOrderIdList = new List<ushort>();
     private readonly List<RecipeSO> orderRecipeSOList = new List<RecipeSO>();
     private float spawnTimer = 2f;
-    private float burstTimer;
     private float syncTimer;
     private const float SYNC_INTERVAL = 0.1f;
-    private const float KNOCKBACK_STUN = 0.3f;
-    //Furious customers attack the closest point of any collider under this tag, so a bigger truck just needs tagged colliders
-    private const string FOOD_TRUCK_TAG = "FoodTruck";
-    private readonly List<Collider> cartColliderList = new List<Collider>();
     private RushEconomy rushEconomy;
 
     //---------------UNITY METHODS-----------------
@@ -171,32 +139,30 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     public override void OnNetworkSpawn()
     {
         BuildSlots();
-        isRushHour.OnValueChanged += IsRushHour_OnValueChanged;
         dishNetworkList.OnListChanged += DishNetworkList_OnListChanged;
         RebuildDishInfoList();
 
         if (IsServer)
         {
             NetworkManager.Singleton.OnClientDisconnectCallback += NetworkManager_OnClientDisconnectCallback;
-            CollectCartColliders();
+            GameManager.Instance.OnDayNightChanged += GameManager_OnDayNightChanged;
         }
     }
 
-    //shortcut: collected once at spawn, re-run this if truck parts are added/enabled mid-match
-    private void CollectCartColliders()
+    //Dusk closes the restaurant: everyone still around goes home (no penalty, it's closing time)
+    private void GameManager_OnDayNightChanged(object sender, EventArgs e)
     {
-        cartColliderList.Clear();
-        foreach (GameObject cartPart in GameObject.FindGameObjectsWithTag(FOOD_TRUCK_TAG))
+        if (!GameManager.Instance.IsNight())
         {
-            foreach (Collider collider in cartPart.GetComponents<Collider>())
+            spawnTimer = 2f;
+            return;
+        }
+        foreach (ServerCustomer customer in serverCustomerList)
+        {
+            if (customer.phase != CustomerPhase.Leaving)
             {
-                //ClosestPoint only supports Box/Sphere/Capsule and convex Mesh colliders
-                if (collider is MeshCollider meshCollider && !meshCollider.convex)
-                {
-                    Debug.LogWarning($"{cartPart.name}: non-convex MeshCollider ignored for cart attacks", cartPart);
-                    continue;
-                }
-                cartColliderList.Add(collider);
+                ReleaseSlot(customer);
+                customer.phase = CustomerPhase.Leaving;
             }
         }
     }
@@ -221,13 +187,9 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         {
             NetworkManager.Singleton.OnClientDisconnectCallback -= NetworkManager_OnClientDisconnectCallback;
         }
-    }
-
-    private void IsRushHour_OnValueChanged(bool previousValue, bool newValue)
-    {
-        if (newValue)
+        if (IsServer && GameManager.Instance != null)
         {
-            OnRushHourStarted?.Invoke(this, EventArgs.Empty);
+            GameManager.Instance.OnDayNightChanged -= GameManager_OnDayNightChanged;
         }
     }
 
@@ -248,7 +210,10 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         if (IsServer && GameManager.Instance.IsGamePlaying())
         {
             float deltaTime = Time.deltaTime;
-            HandleSpawning(deltaTime);
+            if (!GameManager.Instance.IsNight())
+            {
+                HandleSpawning(deltaTime);
+            }
             SimulateCustomers(deltaTime);
 
             syncTimer -= deltaTime;
@@ -263,55 +228,14 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     }
 
     //---------------SPAWNING-----------------
-    //First part of the match is calm (cook, earn money); after rushStartNormalized the Rush Hour hits
     private void HandleSpawning(float deltaTime)
     {
-        float matchProgress = GameManager.Instance.GetGamePlayingTimerNormalized();
-
-        if (matchProgress < rushStartNormalized)
-        {
-            spawnTimer -= deltaTime;
-            if (spawnTimer <= 0f)
-            {
-                spawnTimer = calmSpawnInterval;
-                SpawnCustomer(UnityEngine.Random.Range(0f, calmStartHungerMax));
-            }
-            return;
-        }
-
-        if (!isRushHour.Value)
-        {
-            isRushHour.Value = true;
-            //Opens with a wave right away
-            burstTimer = 0f;
-        }
-
-        float rushProgress = Mathf.InverseLerp(rushStartNormalized, 1f, matchProgress);
-
         spawnTimer -= deltaTime;
         if (spawnTimer <= 0f)
         {
-            spawnTimer = Mathf.Lerp(rushSpawnIntervalStart, rushSpawnIntervalEnd, rushProgress);
-            SpawnCustomer(RushStartHunger());
+            spawnTimer = calmSpawnInterval;
+            SpawnCustomer(UnityEngine.Random.Range(0f, calmStartHungerMax));
         }
-
-        //A whole office leaves at once
-        burstTimer -= deltaTime;
-        if (burstTimer <= 0f)
-        {
-            burstTimer = burstInterval;
-            int burstSize = Mathf.RoundToInt(Mathf.Lerp(burstSizeStart, burstSizeEnd, rushProgress));
-            for (int i = 0; i < burstSize; i++)
-            {
-                SpawnCustomer(RushStartHunger());
-            }
-            BurstClientRpc();
-        }
-    }
-
-    private float RushStartHunger()
-    {
-        return UnityEngine.Random.Range(rushStartHungerMin, rushStartHungerMax);
     }
 
     private void SpawnCustomer(float startHunger)
@@ -357,9 +281,9 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
                 customer.hunger = Mathf.Min(RAGE_MAX, customer.hunger + hungerPerSecond * deltaTime);
             }
 
-            if (customer.phase != CustomerPhase.Leaving)
+            if (customer.phase != CustomerPhase.Leaving && GetMood(customer.Rage) == CustomerMood.Colapso)
             {
-                UpdatePhaseFromMood(customer);
+                LeaveAngry(customer);
             }
 
             //Standing in the overflow: grab a seat as soon as one frees up
@@ -370,18 +294,8 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
 
             Vector3 target = GetTarget(customer, servicePosition);
 
-            if (customer.stunTimer > 0f)
-            {
-                customer.stunTimer -= deltaTime;
-            }
-            else
-            {
-                float speed = walkSpeed * (GetMood(customer.Rage) >= CustomerMood.Desesperado ? desperateSpeedMultiplier : 1f);
-                customer.position = Vector3.MoveTowards(customer.position, target, speed * deltaTime);
-            }
-
-            customer.position += customer.knockback * deltaTime;
-            customer.knockback *= Mathf.Exp(-6f * deltaTime);
+            float speed = walkSpeed * (GetMood(customer.Rage) >= CustomerMood.Desesperado ? desperateSpeedMultiplier : 1f);
+            customer.position = Vector3.MoveTowards(customer.position, target, speed * deltaTime);
             customer.position.y = servicePosition.y;
 
             float distanceToTarget = FlatDistance(customer.position, target);
@@ -401,15 +315,8 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
                 case CustomerPhase.Waiting:
                     if (distanceToTarget > 1f)
                     {
-                        //Got knocked out of the line
+                        //Pushed out of the line by the crowd
                         customer.phase = CustomerPhase.WalkingIn;
-                    }
-                    break;
-                case CustomerPhase.Attacking:
-                    if (distanceToTarget < 1.5f && customer.stunTimer <= 0f)
-                    {
-                        float dps = GetMood(customer.Rage) == CustomerMood.Colapso ? collapseCartDps : furiousCartDps;
-                        cartHealth.TakeDamage(dps * deltaTime);
                     }
                     break;
                 case CustomerPhase.Leaving:
@@ -425,73 +332,23 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         SeparateCustomers();
     }
 
-    private void UpdatePhaseFromMood(ServerCustomer customer)
+    //Max stress: gives up on the order and walks away. The lost sale is the penalty (there is no reputation system)
+    private void LeaveAngry(ServerCustomer customer)
     {
-        bool isFurious = GetMood(customer.Rage) >= CustomerMood.Furioso;
-
-        if (isFurious && customer.phase != CustomerPhase.Attacking)
-        {
-            //Gets up and goes after the cart. The seat stays theirs, so they can come back to it
-            customer.phase = CustomerPhase.Attacking;
-        }
-        else if (!isFurious && customer.phase == CustomerPhase.Attacking)
-        {
-            //Calmed down (e.g. ate some hot dog), goes back to their seat
-            if (customer.slot < 0)
-            {
-                customer.slot = ClaimSlot();
-            }
-            customer.phase = CustomerPhase.WalkingIn;
-        }
+        ReleaseSlot(customer);
+        customer.phase = CustomerPhase.Leaving;
+        customersLeftAngry.Value++;
+        ReactionClientRpc(customer.id, Reaction.LeftAngry, customer.position);
     }
 
     private Vector3 GetTarget(ServerCustomer customer, Vector3 servicePosition)
     {
-        switch (customer.phase)
+        if (customer.phase == CustomerPhase.Leaving)
         {
-            case CustomerPhase.Leaving:
-                return customer.exitPosition;
-            case CustomerPhase.Attacking:
-                return GetAttackPosition(customer.position, servicePosition);
-            default:
-                //Every seat taken: crowd in front of the service point
-                return customer.slot >= 0 ? slotPositions[customer.slot] : GetOverflowPosition(servicePosition);
+            return customer.exitPosition;
         }
-    }
-
-    //Each attacker goes for the side of the truck closest to them, so the mob surrounds it
-    private Vector3 GetAttackPosition(Vector3 customerPosition, Vector3 servicePosition)
-    {
-        Vector3 closestPoint = servicePosition;
-        float closestDistance = float.MaxValue;
-        foreach (Collider cartCollider in cartColliderList)
-        {
-            if (cartCollider == null || !cartCollider.enabled)
-            {
-                continue;
-            }
-            Vector3 point = cartCollider.ClosestPoint(customerPosition);
-            float distance = FlatDistance(point, customerPosition);
-            if (distance < closestDistance)
-            {
-                closestDistance = distance;
-                closestPoint = point;
-            }
-        }
-        if (closestDistance == float.MaxValue)
-        {
-            //No tagged colliders: fall back to the service point
-            return servicePosition;
-        }
-
-        Vector3 away = customerPosition - closestPoint;
-        away.y = 0f;
-        if (away.sqrMagnitude > 0.0001f)
-        {
-            closestPoint += away.normalized * attackStandOff;
-        }
-        closestPoint.y = servicePosition.y;
-        return closestPoint;
+        //Every seat taken: crowd in front of the service point
+        return customer.slot >= 0 ? slotPositions[customer.slot] : GetOverflowPosition(servicePosition);
     }
 
     private Vector3 GetOverflowPosition(Vector3 servicePosition)
@@ -564,7 +421,6 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
             phase = (byte)customer.phase,
             recipeIndex = (byte)customer.recipeIndex,
             rage = (byte)Mathf.RoundToInt(customer.Rage),
-            stunned = customer.stunTimer > 0f,
             orderTicket = customer.orderTicket,
             slot = customer.slot >= 0 ? (byte)customer.slot : CustomerData.NO_SLOT,
         };
@@ -746,21 +602,17 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         KitchenObject.DestroyKitchenObject(plateKitchenObject);
     }
 
-    private void FeedCustomer(ServerCustomer customer, bool byGun = false)
+    private void FeedCustomer(ServerCustomer customer)
     {
         //Paid before resetting: the tip depends on how patient the customer still was
-        rushEconomy.RegisterFeed(recipeSOList[customer.recipeIndex], GetMood(customer.Rage), byGun, isRushHour.Value, customer.position);
+        rushEconomy.RegisterFeed(recipeSOList[customer.recipeIndex], GetMood(customer.Rage), customer.position);
 
         ReleaseSlot(customer);
         customer.phase = CustomerPhase.Leaving;
         customer.hunger = 0f;
         customer.anger = 0f;
         customersServed.Value++;
-        if (byGun)
-        {
-            customersFedByGun.Value++;
-        }
-        ReactionClientRpc(customer.id, byGun ? Reaction.FedByGun : Reaction.Fed, customer.position);
+        ReactionClientRpc(customer.id, Reaction.Fed, customer.position);
     }
 
     //---------------TABLE SERVICE (multiplayer)-----------------
@@ -809,6 +661,29 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         }
     }
 
+    //Waiter with dishes nobody wants: the whole tray goes in the trash (and counts as trashed food)
+    public void TrashTrayDishes()
+    {
+        TrashTrayDishesServerRpc();
+    }
+
+    [Rpc(SendTo.Server)]
+    private void TrashTrayDishesServerRpc(RpcParams rpcParams = default)
+    {
+        ulong clientId = rpcParams.Receive.SenderClientId;
+        int trashed = 0;
+        //Backwards because trashed dishes are removed from the list
+        for (int i = dishNetworkList.Count - 1; i >= 0; i--)
+        {
+            if (dishNetworkList[i].State == DishState.OnTray && dishNetworkList[i].carrier == clientId)
+            {
+                dishNetworkList.RemoveAt(i);
+                trashed++;
+            }
+        }
+        rushEconomy.RegisterTrashedFood(trashed);
+    }
+
     //Serves every dish on the player's tray that someone seated at this table ordered.
     //Dishes nobody here wants stay on the tray for another table
     public void ServeTable(CustomerTable table, Player player)
@@ -852,11 +727,10 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
     //Who at this table receives a dish of this recipe (null = nobody here ordered it)
     private ServerCustomer FindCustomerAtTable(int tableIndex, int recipeIndex)
     {
-        //The angriest one gets it first: the waiter puts out the fire closest to reaching the truck
+        //The angriest one gets it first: they're the closest to giving up and leaving
         ServerCustomer angriestCustomer = null;
         foreach (ServerCustomer customer in serverCustomerList)
         {
-            //IsSeated, not just slot >= 0: furious customers keep their seat while they're away attacking the truck
             if (!IsSeated(customer) || slotTableIndex[customer.slot] != tableIndex || customer.recipeIndex != recipeIndex)
             {
                 continue;
@@ -940,53 +814,6 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         return false;
     }
 
-    //---------------FEEDING BY GUN (Alimentar na bala)-----------------
-    //Server only. Every customer inside the cone is pushed back and loses hungerReduction of hunger (anger untouched);
-    //only the ones whose hunger reaches 0 are fed and leave. Returns how many were fed.
-    //Customers already leaving only get knocked around.
-    public int ApplyConeBlast(Vector3 origin, Vector3 direction, float range, float halfAngle, float knockbackForce, float hungerReduction)
-    {
-        direction.y = 0f;
-        direction.Normalize();
-        int fedCount = 0;
-
-        foreach (ServerCustomer customer in serverCustomerList)
-        {
-            Vector3 toCustomer = customer.position - origin;
-            toCustomer.y = 0f;
-            float distance = toCustomer.magnitude;
-            if (distance > range || (distance > 0.6f && Vector3.Angle(direction, toCustomer) > halfAngle))
-            {
-                continue;
-            }
-
-            float falloff = 1f - distance / range * 0.6f;
-            Vector3 pushDirection = distance > 0.01f ? toCustomer / distance : direction;
-            customer.knockback += pushDirection * knockbackForce * falloff;
-            customer.stunTimer = KNOCKBACK_STUN;
-
-            if (customer.phase == CustomerPhase.Leaving)
-            {
-                ReactionClientRpc(customer.id, Reaction.Hit, customer.position);
-                continue;
-            }
-
-            customer.hunger = Mathf.Max(0f, customer.hunger - hungerReduction);
-            if (customer.hunger <= 0f)
-            {
-                FeedCustomer(customer, true);
-                fedCount++;
-            }
-            else
-            {
-                //Still hungry: stays (a furious one may calm down and return to the line, see UpdatePhaseFromMood)
-                ReactionClientRpc(customer.id, Reaction.Hit, customer.position);
-            }
-        }
-
-        return fedCount;
-    }
-
     //---------------CLIENT RPCS-----------------
     [Rpc(SendTo.ClientsAndHost)]
     private void ReactionClientRpc(ushort customerId, Reaction reaction, Vector3 position)
@@ -1002,12 +829,6 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
             reaction = reaction,
             position = position
         });
-    }
-
-    [Rpc(SendTo.ClientsAndHost)]
-    private void BurstClientRpc()
-    {
-        OnBurst?.Invoke(this, EventArgs.Empty);
     }
 
     //---------------VISUALS (every client)-----------------
@@ -1181,20 +1002,17 @@ public class CustomerManager : NetworkBehaviour, IWeaponTarget
         return customersServed.Value;
     }
 
-    public int GetCustomersFedByGun()
+    public int GetCustomersLeftAngry()
     {
-        return customersFedByGun.Value;
+        return customersLeftAngry.Value;
     }
 
-    public bool IsRushHour()
+    //Server only: unsold table-service dishes (counter + trays) are taken away at dusk. Returns how many there were
+    public int TakeAllDishes()
     {
-        return isRushHour.Value;
-    }
-
-    public float GetSecondsUntilRush()
-    {
-        float rushPartDuration = GameManager.Instance.GetGamePlayingTimerMax() * (1f - rushStartNormalized);
-        return Mathf.Max(0f, GameManager.Instance.GetGamePlayingTimeRemaining() - rushPartDuration);
+        int count = dishNetworkList.Count;
+        dishNetworkList.Clear();
+        return count;
     }
 
     public int GetCustomerCount()

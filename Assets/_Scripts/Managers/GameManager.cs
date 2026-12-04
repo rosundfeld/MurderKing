@@ -17,6 +17,8 @@ public class GameManager : NetworkBehaviour
     public event EventHandler OnLocalGameUnpaused;
     public event EventHandler OnMultiplayerGameUnpaused;
     public event EventHandler OnLocalPlayerReadyChanged;
+    //Every client: dusk (IsNight true) or dawn of a new day
+    public event EventHandler OnDayNightChanged;
 
     //---------------ENUMS-----------------
     private enum State
@@ -32,13 +34,18 @@ public class GameManager : NetworkBehaviour
     private NetworkVariable<float> countdownToStartTimer = new NetworkVariable<float>(3f);
     private NetworkVariable<float> gamePlayingTimer = new NetworkVariable<float>(0f);
     private NetworkVariable<bool> isGamePaused = new NetworkVariable<bool>(false);
+    //Declared before isNight so the new day number has already arrived when dawn fires on clients
+    private NetworkVariable<int> dayNumber = new NetworkVariable<int>(1);
+    private NetworkVariable<bool> isNight = new NetworkVariable<bool>(false);
 
     //---------------PRIVATE VARIABLES-----------------
     private Dictionary<ulong, bool> playerReadyDictionary;
     private Dictionary<ulong, bool> playerPausedDictionary;
     private bool isLocalPlayerReady;
     private bool isLocalGamePaused = false;
+    [Tooltip("Day length. Scenes with CustomerManager loop day -> night until the cart is destroyed; the others end after one day")]
     [SerializeField] private float gamePlayingTimerMax = 240f;
+    [SerializeField] private float nightDuration = 90f;
     private bool autoTestGamePausedState;
 
     [SerializeField] private Transform playerPrefab;
@@ -62,6 +69,7 @@ public class GameManager : NetworkBehaviour
     {
         state.OnValueChanged += State_OnValueChanged;
         isGamePaused.OnValueChanged += IsGamePaused_OnValueChanged;
+        isNight.OnValueChanged += (previousValue, newValue) => OnDayNightChanged?.Invoke(this, EventArgs.Empty);
 
         if (IsServer)
         {
@@ -176,7 +184,23 @@ public class GameManager : NetworkBehaviour
                 gamePlayingTimer.Value -= Time.deltaTime;
                 if (gamePlayingTimer.Value < 0f)
                 {
-                    state.Value = State.GameOver;
+                    if (CustomerManager.Instance == null)
+                    {
+                        //Classic kitchen scene: a single round
+                        state.Value = State.GameOver;
+                    }
+                    else if (!isNight.Value)
+                    {
+                        isNight.Value = true;
+                        gamePlayingTimer.Value = nightDuration;
+                    }
+                    else
+                    {
+                        //Survived until dawn
+                        dayNumber.Value++;
+                        isNight.Value = false;
+                        gamePlayingTimer.Value = gamePlayingTimerMax;
+                    }
                 }
                 break;
             case State.GameOver:
@@ -210,6 +234,16 @@ public class GameManager : NetworkBehaviour
         state.Value = State.GameOver;
     }
 
+    public bool IsNight()
+    {
+        return isNight.Value;
+    }
+
+    public int GetDayNumber()
+    {
+        return dayNumber.Value;
+    }
+
     public bool IsWaitingToStart()
     {
         return state.Value == State.WaitingToStart;
@@ -226,9 +260,10 @@ public class GameManager : NetworkBehaviour
         return playerIndex < spawnPoints.Length ? spawnPoints[playerIndex].position : fallback;
     }
 
+    //Length of the current period (day or night)
     public float GetGamePlayingTimerMax()
     {
-        return gamePlayingTimerMax;
+        return isNight.Value ? nightDuration : gamePlayingTimerMax;
     }
 
     public float GetGamePlayingTimeRemaining()
@@ -238,7 +273,7 @@ public class GameManager : NetworkBehaviour
 
     public float GetGamePlayingTimerNormalized()
     {
-        return 1 - (gamePlayingTimer.Value / gamePlayingTimerMax);
+        return 1 - (gamePlayingTimer.Value / GetGamePlayingTimerMax());
     }
 
     public void TogglePauseGame()
